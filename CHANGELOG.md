@@ -13,6 +13,18 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.37.0 (2026-11-26)
+
+Pedido do Rodrigo: a PlayerBar default fica igual ao Penpot (board `PlayerBar`, variante `Type=default`), com o play/pause de 56 x 56 e o triângulo bem centrado; e os botões de voltar e avançar saem.
+
+- **Play e pause de 56 x 56** (era 40). O vetor do play no Penpot tem 19 x 21 e fica em x 21,5 a 40,5 dos 56, ou seja, o centro dele está 3 px à direita do centro do botão (um terço da largura do glifo, o centro óptico de um triângulo). O SVG de 24 (glifo de 18 x 20) é desenhado a 25,2 px e o play leva `padding-left` de 6 (o centro anda a metade, 3 px); medido no navegador: o centro do ícone fica a +3,0 px na horizontal e 0 na vertical. O pause é simétrico e fica exatamente no centro, sem padding. O spinner no lugar do ícone tem 21 de altura (a do glifo, **decisão minha**). O play da PlayerBar do celular continua com 40 (tokens novos `--playerbarmobile-play-*`).
+- **Espaços (tokens `--playerbar-*`):** entre os três grupos (controles, ações, música) 64 (era 40; até 1280 px de janela continua 24); play, anterior e próxima a 8 de distância (era 20) e 20 entre eles e a linha do tempo; dentro das ações (volume, lyrics, queue) 20, e dentro da música (favorite, add, texto, capa) 20 (era 14 entre a capa e o texto). Conferi a 1649 px de janela (a barra de 1633 do Penpot): play em (16, 12), anterior em 80, próxima em 122, linha do tempo em 176, ações com 229 de largura e os grupos a 64 um do outro, tudo igual ao desenho.
+- **Favorite e add passaram para o grupo da música**, como no Penpot (antes ficavam nas ações). O add é desenhado a 24 (o vetor do Penpot é de 20 x 20, caixa de 24).
+- **Botão queue (novo, no Penpot):** o terceiro botão das ações, caixa de 24 com o ícone `queue` de 20 x 16. Abre a aba Queue do Now Playing (`/nowplaying/queue`; **decisão minha**, já que o painel da fila saiu na 3.36.0). Texto: o "Queue" que o Now Playing já tem.
+- **Voltar e avançar removidos:** os botões de voltar e avançar que sobraram da TopBar (na `PageBar`) saíram, com o componente `NavButtons` e os tokens deles. A `PageBar` agora só tem o título da página (Pastas, Settings, artista) e some nas páginas sem título, então o conteúdo da Home e das outras ganha os 52 px de volta.
+- **Ignorei o layout da barra "playing"**, como pedido.
+- Conferido no navegador (API simulada) a 1649, 1300, 1000 e 800 px (a 800 a barra continua em duas linhas, sem estouro) e a 500 (celular: play de 40, barra de cima igual); ESLint e `vite build` passam. **Não conferido:** o pause (o estado tocando) medido, o spinner, e os pixels lado a lado com o Penpot (medi as posições, não comparei imagens). O texto "00:00" mede 35 px aqui e 38 no Penpot (fonte), então as pílulas dos tempos têm 43 e 46 de largura; não mexi.
+
 ## 3.36.0 (2026-11-26)
 
 Pedido do Rodrigo: clicando algumas vezes na capa do álbum na PlayerBar aparecia o painel antigo da fila (o PlayingPanel). O painel deve sair do projeto.
