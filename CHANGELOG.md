@@ -13,6 +13,17 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.36.0 (2026-11-26)
+
+Pedido do Rodrigo: clicando algumas vezes na capa do álbum na PlayerBar aparecia o painel antigo da fila (o PlayingPanel). O painel deve sair do projeto.
+
+- **Causa:** acima de 1000 px a capa da PlayerBar abria e fechava o PlayingPanel (a terceira coluna da grade); só abaixo disso abria o Now Playing do celular.
+- **PlayingPanel removido:** saíram o componente, a terceira coluna da grade (`app-grid.scss`: agora são o SidePanel e o conteúdo, com a PlayerBar embaixo), o estado `queue_panel_open` e as funções `togglePlayingPanel` e `playing_panel_open` das configurações, o `isCompactWindow` (só servia a ele), os tokens `--playingpanel-*` que eram só dele (largura, título, limpar fila, capa, formato) e os textos "Clear queue", "Now playing", "Show queue" e "Hide queue". A lista da fila (`QueueList`, `QueueTrack` e `QueueGroupHeader`), que a aba Queue do Now Playing usa, foi para `components/Queue/`, e os tokens dela passaram de `--playingpanel-*` para `--queue-*` (o tamanho de toque continua em `.np-queue`).
+- **Capa da PlayerBar (decisão minha):** em qualquer largura ela abre o Now Playing (o drawer, `/nowplaying/home`, com Home, Lyrics e Queue), sem alternar nada; é onde a fila mora agora, no desktop também. O chevron dela deixou de girar (não há mais estado aberto). O drawer ocupa a largura da janela também no desktop: o desenho do Now Playing para o desktop fica para um próximo passo.
+- **Lyrics (decisão minha):** a página de letras do desktop (`LyricsView/main.vue` e `Head.vue`) só aparecia acima de 1000 px e ninguém mais chega a ela; saiu junto, e as letras ficam na aba Lyrics do drawer, como já era abaixo de 1000 px.
+- **Backup:** tag local `backup/playing-panel-3.35.0` no cliente (commit `3990a65`, o último com o PlayingPanel). Quem quiser o painel de volta usa essa tag.
+- Conferido no navegador (API simulada) a 1600 x 900: a grade tem duas colunas e nenhum painel à direita, quatro cliques na capa levam a `#/nowplaying/home` e ficam lá, o drawer abre e as abas Queue e Lyrics renderizam; sem erro no console. ESLint dos arquivos mexidos e `vite build` passam. **Não conferido:** a fila com faixas de verdade no desktop (a API simulada não tem fila), o visual do drawer em janela larga, e o celular.
+
 ## 3.35.0 (2026-11-26)
 
 Pedido do Rodrigo: remover a TopBar do desktop. A busca, o usuário e o Settings passam para o SidePanel, que ficou mais estreito, e a capa das playlists do painel fechado ficou maior. Só o SidePanel e o que a TopBar deixou solto; o resto das páginas fica para os próximos passos. As medidas vêm do protótipo no Penpot (arquivo "App MUSIX", board `SidePanel`, variantes Opened e Closed).
