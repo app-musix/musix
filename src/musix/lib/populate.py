@@ -1,10 +1,8 @@
 import functools
 import os
-from dataclasses import asdict
 import multiprocessing as mp
 from pathlib import Path
 from requests import ReadTimeout
-from concurrent.futures import ProcessPoolExecutor
 from requests import ConnectionError as RequestConnectionError
 import logging
 
@@ -12,16 +10,12 @@ from musix import settings
 from musix.lib.artistlib import CheckArtistImages
 from musix.lib.coverart import album_art_needs_refresh, refresh_album_art
 from musix.models import Album, Artist
-from musix.models.lastfm import SimilarArtist
 from musix.models.track import Track
 from musix.store.albums import AlbumStore
 from musix.store.artists import ArtistStore
 from musix.utils.network import has_connection
 from musix.utils.progressbar import tqdm
-from musix.request.artists import fetch_similar_artists
 from musix.lib.colorlib import ProcessAlbumColors, ProcessArtistColors
-
-from musix.db.userdata import SimilarArtistTable
 
 log = logging.getLogger(__name__)
 
@@ -53,10 +47,6 @@ class CordinateMedia:
         # Re-process the new artist images.
         if tried_to_download_new_images:
             ProcessArtistColors()
-
-        if has_connection():
-            print("Attempting to download similar artists...")
-            FetchSimilarArtistsLastFM()
 
 
 def get_image(tracks: list[Track], paths=None, overwrite_track_thumbnails: bool = False):
@@ -134,57 +124,3 @@ class ProcessTrackThumbnails:
                 albums.append(album)
 
         self.extract(albums, overwrite_track_thumbnails=overwrite_track_thumbnails)
-
-
-def save_similar_artists(artist: Artist):
-    """
-    Downloads and saves similar artists to the database.
-    """
-    if SimilarArtistTable.exists(artist.artisthash):
-        return
-
-    artists = fetch_similar_artists(artist.name)
-
-    # INFO: Nones mean there was a connection error
-    if artists is None:
-        return
-
-    artist_ = SimilarArtist(artist.artisthash, artists)
-    SimilarArtistTable.insert_one(asdict(artist_))
-
-
-class FetchSimilarArtistsLastFM:
-    """
-    Fetches similar artists from LastFM using a thread pool.
-    """
-
-    def __init__(self) -> None:
-        # read all artists from db
-        storeArtists = ArtistStore.get_flat_list()
-        processed = set(a.artisthash for a in SimilarArtistTable.get_all())
-
-        # filter out artists that already have similar artists using generator
-        def artist_generator():
-            for artist in storeArtists:
-                if artist.artisthash in processed:
-                    yield artist
-
-        artists = list(artist_generator())
-        cpus = max(1, os.cpu_count() // 2)
-
-        with ProcessPoolExecutor(max_workers=cpus) as executor:
-            try:
-                # TODO: fix negative total length
-                results = list(
-                    tqdm(
-                        executor.map(save_similar_artists, artist_generator()),
-                        total=len(artists),
-                        desc="Fetching similar artists",
-                    )
-                )
-
-                list(results)
-            # any exception that can be raised by the pool
-            except Exception as e:
-                log.warning(e)
-                return

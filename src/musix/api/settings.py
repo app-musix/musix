@@ -2,6 +2,7 @@ import threading
 from typing import Any
 from flask_openapi3 import Tag
 from flask_openapi3 import APIBlueprint
+from flask_jwt_extended import current_user
 
 from dataclasses import asdict
 from pydantic import BaseModel, Field
@@ -17,12 +18,9 @@ from musix.lib.populate import ProcessTrackThumbnails
 from musix.utils.paths import normalize_paths
 from musix.utils.threading import background
 
-# Config keys returned by GET /notsettings
+# Config keys returned by GET /notsettings to any logged in user
 PUBLIC_SETTINGS = (
-    "serverId",
     "usersOnLogin",
-    "rootDirs",
-    "excludeDirs",
     "artistSeparators",
     "artistSplitIgnoreList",
     "genreSeparators",
@@ -36,10 +34,15 @@ PUBLIC_SETTINGS = (
     "enableWatchdog",
     "showPlaylistsInFolderView",
     "enablePlugins",
-    "lastfmApiKey",
-    "lastfmApiSecret",
     "artistArticleAwareSorting",
     "artistSortingArticles",
+)
+
+# Config keys returned by GET /notsettings to admins only
+ADMIN_SETTINGS = (
+    "serverId",
+    "rootDirs",
+    "excludeDirs",
 )
 
 bp_tag = Tag(name="Settings", description="Customize stuff")
@@ -105,7 +108,12 @@ def get_all_settings():
     Get all settings
     """
     full_config = asdict(UserConfig())
-    config = {key: full_config[key] for key in PUBLIC_SETTINGS}
+    keys = PUBLIC_SETTINGS
+
+    if "admin" in current_user["roles"]:
+        keys = (*PUBLIC_SETTINGS, *ADMIN_SETTINGS)
+
+    config = {key: full_config[key] for key in keys}
 
     # Convert sets to lists for JSON serialization
     for key, value in config.items():
