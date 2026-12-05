@@ -13,6 +13,15 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.37.1 (2026-12-05)
+
+Pedido do Rodrigo: sair do Last.fm (artistas semelhantes por gênero, local) e fechar o vazamento do `serverId` em `GET /notsettings`.
+
+- **Artistas semelhantes por gênero.** `/artist/<hash>/similar` e `/album/similar` agora calculam a semelhança na hora a partir dos gêneros do `ArtistStore` (proporção de gêneros em comum, Jaccard). Artista sem gênero fica sem semelhantes. O formato da resposta não mudou, então o cliente fica igual. O `/artist/<hash>/similar` sorteia entre os 3x mais próximos, para a lista variar entre visitas. Código novo em `lib/similar.py`.
+- **Last.fm removido.** A indexação não chama mais `kerve.last.fm` (`FetchSimilarArtistsLastFM` e `request/artists.py` saíram) e as chaves mortas `lastfmApiKey` e `lastfmApiSecret` saíram da config e da rota. A tabela `notlastfm_similar_artists` continua no banco, sem uso (sem migração). "Scrobble" no código é o histórico local de plays, não o Last.fm, e fica.
+- **`GET /notsettings`.** Já exigia login (JWT), e o JWT já era assinado com `jwt.key` próprio desde a 3.16.0, então o `serverId` não era mais segredo de token. Mesmo assim: `serverId`, `rootDirs` e `excludeDirs` agora só vão para admin. O `serverId` ainda é o sal do hash das senhas.
+- Testes novos em `tests/test_similar_artists.py` (7).
+
 ## 3.37.0 (2026-11-26)
 
 Pedido do Rodrigo: a PlayerBar default fica igual ao Penpot (board `PlayerBar`, variante `Type=default`), com o play/pause de 56 x 56 e o triângulo bem centrado; e os botões de voltar e avançar saem.

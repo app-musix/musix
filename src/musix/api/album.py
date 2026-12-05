@@ -17,7 +17,8 @@ from musix.api.apischemas import (
 
 from musix.api.auth import admin_required
 from musix.config import UserConfig
-from musix.db.userdata import AlbumTypeTable, SimilarArtistTable
+from musix.db.userdata import AlbumTypeTable
+from musix.lib.similar import similar_artists as similar_artists_by_genre
 from musix.lib.coverart import (
     find_best_cover,
     read_cover_for_embedding,
@@ -350,16 +351,8 @@ def get_similar_albums(query: GetSimilarAlbumsQuery):
     artisthash = query.artisthash
     limit = query.limit
 
-    similar_artists = SimilarArtistTable.get_by_hash(artisthash)
+    artists = similar_artists_by_genre(artisthash, limit=50)
 
-    if similar_artists is None:
-        return []
-
-    artisthashes = similar_artists.get_artist_hash_set()
-
-    del similar_artists
-
-    artists = ArtistStore.get_artists_by_hashes(artisthashes)
     albums = AlbumStore.get_albums_by_artisthashes([a.artisthash for a in artists])
     sample = random.sample(albums, min(len(albums), limit))
 

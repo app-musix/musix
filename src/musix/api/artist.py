@@ -22,7 +22,7 @@ from musix.api.apischemas import (
 from musix.api.auth import admin_required
 from musix.config import UserConfig
 from musix.lib import artistrename
-from musix.db.userdata import SimilarArtistTable
+from musix.lib.similar import similar_artists
 from musix.lib.artistlib import (
     DownloadImage,
     artist_image_entries,
@@ -231,17 +231,15 @@ def get_similar_artists(path: ArtistHashSchema, query: ArtistLimitSchema):
     Get similar artists.
     """
     limit = query.limit
-    result = SimilarArtistTable.get_by_hash(path.artisthash)
+    similar = similar_artists(path.artisthash)
 
-    if result is None:
-        return []
+    # INFO: Pick randomly among the closest ones, so the list changes between visits
+    pool = similar[: limit * 3]
 
-    similar = ArtistStore.get_artists_by_hashes(result.get_artist_hash_set())
+    if len(pool) > limit:
+        pool = random.sample(pool, limit)
 
-    if len(similar) > limit:
-        similar = random.sample(similar, min(limit, len(similar)))
-
-    return serialize_for_cards(similar[:limit])
+    return serialize_for_cards(pool)
 
 
 MAX_ARTIST_IMAGE_BYTES = 10 * 1024 * 1024
