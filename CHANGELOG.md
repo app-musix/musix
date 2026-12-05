@@ -13,6 +13,14 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.37.2 (2026-12-05)
+
+Pedido do Rodrigo: limpar as sobras do repositório.
+
+- **Removidos** `install.sh` (instalava o pacote `musix` pelo PyPI, que não existe; não funcionava) e `deploy/watchtower-compose.yml` (o Watchtower foi desinstalado do ZimaOS em 05/11; a atualização é manual). A seção "Atualização automática" saiu do README.
+- **Cliente:** dependência `qr-code-styling` removida (sem uso), no `musix-webclient`.
+- **Branch `docker-homelab` apagada:** era a primeira versão do Dockerfile, do workflow `docker.yml` e do `zimaos-compose.yml`, que a `master` já tem em versão mais nova.
+
 ## 3.37.1 (2026-12-05)
 
 Pedido do Rodrigo: sair do Last.fm (artistas semelhantes por gênero, local) e fechar o vazamento do `serverId` em `GET /notsettings`.
