@@ -30,7 +30,7 @@ MUSIX é um servidor de streaming de música para rodar em casa. Como um Spotify
 ```yaml
 services:
   musix:
-    image: ghcr.io/rodrigouxp/musix:dev
+    image: ghcr.io/app-musix/musix:dev
     container_name: musix
     ports:
       - "1970:1970"
@@ -47,8 +47,8 @@ No ZimaOS há um arquivo pronto em [`deploy/zimaos-compose.yml`](deploy/zimaos-c
 ### Docker CLI
 
 ```sh
-docker pull ghcr.io/rodrigouxp/musix:dev
-docker run --name musix -p 1970:1970 -v /caminho/da/musica:/music -v /caminho/da/config:/config --restart unless-stopped ghcr.io/rodrigouxp/musix:dev
+docker pull ghcr.io/app-musix/musix:dev
+docker run --name musix -p 1970:1970 -v /caminho/da/musica:/music -v /caminho/da/config:/config --restart unless-stopped ghcr.io/app-musix/musix:dev
 ```
 
 ### Opções
@@ -77,10 +77,10 @@ O histórico de cada versão está em [`CHANGELOG.md`](CHANGELOG.md). O número 
 
 ## Origem
 
-MUSIX é baseado no [Swing Music](https://github.com/swingmx/swingmusic), com modificações. O código do servidor segue a licença **AGPL-3.0**; o texto completo está no arquivo [`LICENSE`](LICENSE), com o aviso de copyright original. O cliente web, também baseado no projeto original, tem a própria licença (MIT) no repositório [musix-webclient](https://github.com/rodrigouxp/musix-webclient).
+MUSIX é baseado no [Swing Music](https://github.com/swingmx/swingmusic), com modificações. O código do servidor segue a licença **AGPL-3.0**; o texto completo está no arquivo [`LICENSE`](LICENSE), com o aviso de copyright original. O cliente web, também baseado no projeto original, tem a própria licença (MIT) no repositório [musix-webclient](https://github.com/app-musix/musix-webclient).
 
 O histórico do git preserva a autoria do projeto original e de seus colaboradores.
 
 ## Desenvolvimento
 
-O servidor é Python (Flask); o cliente fica em outro repositório ([musix-webclient](https://github.com/rodrigouxp/musix-webclient)). Veja [`.github/contributing.md`](.github/contributing.md).
+O servidor é Python (Flask); o cliente fica em outro repositório ([musix-webclient](https://github.com/app-musix/musix-webclient)). Veja [`.github/contributing.md`](.github/contributing.md).

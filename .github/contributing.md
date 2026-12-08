@@ -21,18 +21,18 @@ If you are interested in making a code contribution take a moment to read throug
 
 ## Development Setup
 
-This project is broken down into 2 parts. The server (this repo) and the client (which lives [here](https://github.com/rodrigouxp/musix-webclient)).
+This project is broken down into 2 parts. The server (this repo) and the client (which lives [here](https://github.com/app-musix/musix-webclient)).
 
 To contribute to the server development, you need to install [uv package manager](https://docs.astral.sh/uv).
 
 Fork this repo, git clone and install the dependencies:
 
 ```sh
-git clone https://github.com/rodrigouxp/musix.git
+git clone https://github.com/app-musix/musix.git
 
 # or with ssh
 
-git clone git@github.com:rodrigouxp/musix.git
+git clone git@github.com:app-musix/musix.git
 
 cd musix
 uv sync
@@ -59,11 +59,11 @@ You need to have [yarn](https://yarnpkg.com) installed in your machine. Please c
 Fork the repo, git clone and install the dependencies:
 
 ```sh
-git clone https://github.com/rodrigouxp/musix-webclient.git
+git clone https://github.com/app-musix/musix-webclient.git
 
 # or with ssh
 
-git clone git@github.com:rodrigouxp/musix-webclient.git
+git clone git@github.com:app-musix/musix-webclient.git
 
 cd musix-webclient
 yarn install

@@ -34,7 +34,7 @@ INSTRUMENTAL_DAYS = 365
 
 
 def user_agent() -> str:
-    return f"MUSIX/{Metadata.version} (https://github.com/rodrigouxp/musix)"
+    return f"MUSIX/{Metadata.version} (https://github.com/app-musix/musix)"
 
 
 @dataclass

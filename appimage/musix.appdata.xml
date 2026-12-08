@@ -13,10 +13,10 @@
         </p>
 	</description>
 	<launchable type="desktop-id">musix.desktop</launchable>
-	<url type="homepage">https://github.com/rodrigouxp/musix</url>
+	<url type="homepage">https://github.com/app-musix/musix</url>
 	<screenshots>
 		<screenshot type="default">
-			<image>https://raw.githubusercontent.com/rodrigouxp/musix/master/.github/images/artist.webp</image>
+			<image>https://raw.githubusercontent.com/app-musix/musix/master/.github/images/artist.webp</image>
 		</screenshot>
 	</screenshots>
 	<provides>

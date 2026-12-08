@@ -16,7 +16,7 @@ permissions:
   packages: write
 
 env:
-  CLIENT_REPO: rodrigouxp/musix-webclient
+  CLIENT_REPO: app-musix/musix-webclient
 
 jobs:
   image:
