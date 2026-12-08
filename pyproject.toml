@@ -65,10 +65,10 @@ musix = "musix.__main__:run"
 
 
 [project.urls]
-Homepage = "https://github.com/rodrigouxp/musix"
-Repository = "https://github.com/rodrigouxp/musix"
-Documentation = "https://github.com/rodrigouxp/musix#readme"
-Issues = "https://github.com/rodrigouxp/musix/issues"
+Homepage = "https://github.com/app-musix/musix"
+Repository = "https://github.com/app-musix/musix"
+Documentation = "https://github.com/app-musix/musix#readme"
+Issues = "https://github.com/app-musix/musix/issues"
 
 
 [tool.setuptools.packages.find]

@@ -2,7 +2,7 @@
 #
 # Imagem do player (fork do MUSIX) para o homelab.
 # Contexto de build: raiz deste repo + o repo do cliente clonado em ./client-src
-#   git clone https://github.com/rodrigouxp/musix-webclient client-src
+#   git clone https://github.com/app-musix/musix-webclient client-src
 #   docker build -t musix .
 #
 # A versao vem de version.txt (fonte unica): serve de metadado do pacote e
@@ -33,7 +33,7 @@ RUN SETUPTOOLS_SCM_PRETEND_VERSION="$(cat version.txt)" \
 FROM python:${PYTHON_VERSION}-slim
 WORKDIR /app
 LABEL org.opencontainers.image.title="musix" \
-      org.opencontainers.image.source="https://github.com/rodrigouxp/musix"
+      org.opencontainers.image.source="https://github.com/app-musix/musix"
 EXPOSE 1970/tcp
 VOLUME /music
 VOLUME /config

@@ -3,7 +3,7 @@
 services:
   musix:
     container_name: musix
-    image: ghcr.io/rodrigouxp/musix:dev
+    image: ghcr.io/app-musix/musix:dev
     pull_policy: always
     restart: unless-stopped
     cpu_shares: 90
@@ -47,4 +47,4 @@ x-casaos:
     custom: MUSIX
   tagline:
     custom: Player de música local
-  icon: https://cdn.jsdelivr.net/gh/rodrigouxp/musix@master/deploy/icon.png
+  icon: https://cdn.jsdelivr.net/gh/app-musix/musix@master/deploy/icon.png

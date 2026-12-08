@@ -182,7 +182,7 @@ def test_lrclib_gets_the_synced_lyrics_with_the_data_of_the_track():
     assert endpoint == "get"
     assert params == {"track_name": "Song", "artist_name": "Artist", "album_name": "Album", "duration": 200}
     assert headers["User-Agent"].startswith("MUSIX/")
-    assert "github.com/rodrigouxp/musix" in headers["User-Agent"]
+    assert "github.com/app-musix/musix" in headers["User-Agent"]
 
 
 def test_lrclib_with_only_plain_lyrics():
