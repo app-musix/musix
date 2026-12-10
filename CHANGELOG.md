@@ -13,6 +13,15 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.38.1 (2026-12-10)
+
+Pedido do Rodrigo: aplicar o logo novo, o favicon e a grelha de fundo da Home. Mudança só de cliente (`musix-webclient`, PR #5).
+
+- **Logo novo** (microfone condensador branco com três relâmpagos) no painel lateral, com o texto "MUSIX" em 60% do tamanho, e o microfone no painel recolhido.
+- **Favicon e ícones do PWA** (Apple, maskable) com o logo branco sobre `#111`.
+- **Grelha de pontos no fundo da Home** (16 px, branco a 2,7%).
+- O rosa neon e o resto do experimento de identidade ficaram de fora.
+
 ## 3.38.0 (2026-12-05)
 
 Pedido do Rodrigo: tirar a visualização por pastas e a faixa `PageBar`, que ele não usa.
