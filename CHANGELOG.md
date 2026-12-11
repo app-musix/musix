@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.42.0 (2026-12-11)
+
+Pedido do Rodrigo: o app do iPhone com a mesma aba de ajustes do Android. Mudança só de cliente (`musix-webclient`).
+
+- **Aba "iPhone app" em Settings** no app do iPhone 0.2.0 ou mais novo: endereços de casa e VPN, salvar e testar. No iPhone a VPN fica com o VPN On Demand do Tailscale. O About mostra a versão do app do iPhone.
+
 ## 3.41.0 (2026-12-11)
 
 Pedido do Rodrigo: atualizar o app Android sem sair do MUSIX. Mudança só de cliente (`musix-webclient`).
