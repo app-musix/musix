@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.40.0 (2026-12-11)
+
+Pedido do Rodrigo: os ajustes do app Android ficam dentro das configurações. Mudança só de cliente (`musix-webclient`).
+
+- **Aba "Android app" em Settings**, logo abaixo de Accounts, só no app Android 0.2.0 ou mais novo: endereços de casa e VPN, salvar, testar e a chave de VPN e Bluetooth automáticos. O botão no About saiu.
+
 ## 3.39.1 (2026-12-11)
 
 Correção: o botão "Android app settings" ficava no rodapé do modal de configurações, escondido no tablet. Agora aparece na aba About, ao lado da versão do app. Mudança só de cliente.
