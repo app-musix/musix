@@ -13,6 +13,13 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.43.0 (2026-12-11)
+
+Pedido do Rodrigo: retomar a música ao reabrir e atalhos do app Android. Mudança só de cliente (`musix-webclient`).
+
+- **Retoma de onde parou**: ao reabrir o MUSIX, o primeiro play continua a faixa do ponto em que estava (a fila já era salva).
+- **Comandos para os apps** (`window.__musixShell`): usados pelos atalhos do ícone do Android (Continuar tocando, Favoritas).
+
 ## 3.42.0 (2026-12-11)
 
 Pedido do Rodrigo: o app do iPhone com a mesma aba de ajustes do Android. Mudança só de cliente (`musix-webclient`).
