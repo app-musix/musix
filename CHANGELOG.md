@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.39.0 (2026-12-11)
+
+Pedido do Rodrigo: achar os ajustes do app Android (endereços, VPN) dentro do próprio MUSIX. Mudança só de cliente (`musix-webclient`).
+
+- **Settings mostra "Android app settings"** quando aberto no app Android, que abre os ajustes nativos. A versão do app aparece no About.
+
 ## 3.38.2 (2026-12-11)
 
 Bug visto no teste do app Android. Mudança só de cliente (`musix-webclient`).
