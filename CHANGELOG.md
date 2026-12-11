@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.41.0 (2026-12-11)
+
+Pedido do Rodrigo: atualizar o app Android sem sair do MUSIX. Mudança só de cliente (`musix-webclient`).
+
+- **A aba "Android app" avisa de versão nova do app e atualiza**, com o app 0.3.0 ou mais novo.
+
 ## 3.40.0 (2026-12-11)
 
 Pedido do Rodrigo: os ajustes do app Android ficam dentro das configurações. Mudança só de cliente (`musix-webclient`).
