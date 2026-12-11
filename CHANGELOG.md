@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.38.2 (2026-12-11)
+
+Bug visto no teste do app Android. Mudança só de cliente (`musix-webclient`).
+
+- **Pausar volta a funcionar no WebView do Android**, que não tem a API Media Session do navegador.
+
 ## 3.38.1 (2026-12-10)
 
 Pedido do Rodrigo: aplicar o logo novo, o favicon e a grelha de fundo da Home. Mudança só de cliente (`musix-webclient`, PR #5).
