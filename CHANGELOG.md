@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.45.2 (2026-12-24)
+
+Ajuste visual só de cliente (`musix-webclient`):
+
+- **Barra de busca nos apps Android e iOS:** removida a folga extra à esquerda; agora a barra ocupa o espaço restante em flex com `8px` idênticos na esquerda, entre a barra e o ícone de carro e na direita (Desktop e Web mantêm `99%` centralizados).
+
 ## 3.45.1 (2026-12-24)
 
 Ajuste visual só de cliente (`musix-webclient`):
