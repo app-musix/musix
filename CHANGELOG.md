@@ -13,6 +13,13 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.45.0 (2026-12-24)
+
+Mudança só de cliente (`musix-webclient`, PR #14): searchbar centralizada no topo e Modo Carro nos apps Android e iOS.
+
+- **Searchbar no topo do painel principal (todas as plataformas):** saiu do painel lateral e fica centralizada em 90% da largura (com reserva simétrica no celular para não colidir com os ícones).
+- **Modo Carro (exclusivo Android e iOS):** ícone no topo direito que abre tela dedicada em paisagem e retrato com capa 1:1 máxima (swipe horizontal para trocar faixa), controles centralizados em relação à timeline, relógio à esquerda, ícone `car-off` à direita, fundo `--color-background` com pontinhos e carrossel horizontal full-bleed de *Favorites* e playlists (cards em hug content). Desktop e Web não exibem o Modo Carro.
+
 ## 3.44.0 (2026-12-11)
 
 Mudança só de cliente (`musix-webclient`): comandos para a tela de bloqueio dos apps.
