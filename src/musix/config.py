@@ -79,7 +79,6 @@ class UserConfig(metaclass=Singleton):
     enablePeriodicScans: bool = False
     scanInterval: int = 10
     enableWatchdog: bool = False
-    showPlaylistsInFolderView: bool = False
 
     # plugins
     enablePlugins: bool = True
