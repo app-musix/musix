@@ -42,6 +42,11 @@ class GetAllItemsQuery(GenericLimitSchema):
         default="1",
     )
 
+    kind: str | None = Field(
+        default=None,
+        description="Optional album kind filter (e.g. soundtrack)",
+    )
+
 
 class GetAllItemsPath(BaseModel):
     itemtype: str = Field(
@@ -130,6 +135,10 @@ def get_all_items(path: GetAllItemsPath, query: GetAllItemsQuery):
 
     if is_albums:
         items = AlbumStore.get_flat_list()
+        if query.kind:
+            for a in items:
+                a.check_type()
+            items = [a for a in items if a.type == query.kind]
     elif is_artists:
         items = ArtistStore.get_flat_list()
 

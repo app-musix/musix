@@ -6,7 +6,7 @@ from musix.store.homepage import HomepageStore
 
 
 class RecentlyPlayed(HomepageRoutine):
-    ITEM_LIMIT = 15
+    ITEM_LIMIT = 50
     store_key = "recently_played"
 
     def __init__(self, userid: int | None = None) -> None:
@@ -68,7 +68,7 @@ class RecentlyPlayed(HomepageRoutine):
 
 
 class RecentlyAdded(HomepageRoutine):
-    ITEM_LIMIT = 15
+    ITEM_LIMIT = 50
     store_key = "recently_added"
 
     @property

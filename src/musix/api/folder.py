@@ -5,7 +5,6 @@ Contains all the folder routes.
 import os
 import pathlib
 from pathlib import Path
-from datetime import datetime
 
 from natsort import natsorted
 import psutil
@@ -17,17 +16,10 @@ from musix import settings
 from musix.config import UserConfig
 from musix.db.libdata import TrackTable
 from musix.api.auth import admin_required
-from musix.store.tracks import TrackStore
 from musix.utils.wintools import is_windows
-from musix.db.userdata import FavoritesTable, PlaylistTable
 from musix.lib.folderslib import get_files_and_dirs, get_folders
-from musix.serializers.track import serialize_track, serialize_tracks
-from musix.utils.paths import (
-    files_url_template,
-    host_path_pairs,
-    is_path_within_root_dirs,
-    to_host_path,
-)
+from musix.serializers.track import serialize_track
+from musix.utils.paths import is_path_within_root_dirs
 
 tag = Tag(name="Folders", description="Get folders and tracks in a directory")
 api = APIBlueprint("folder", __name__, url_prefix="/folder", abp_tags=[tag])
@@ -85,7 +77,6 @@ def get_folder_tree(body: FolderTree):
 
     Returns a list of all the folders and tracks in the given folder.
     """
-    og_req_dir = body.folder
     req_dir = body.folder
     tracks_only = body.tracks_only
 
@@ -113,67 +104,6 @@ def get_folder_tree(body: FolderTree):
             }, 404
 
         req_dir = folders[0].path
-
-    if req_dir.startswith("$playlist"):
-        splits = req_dir.split("/")
-
-        if len(splits) == 2:
-            pid = splits[1].strip()
-            playlist = None
-
-            try:
-                playlist = PlaylistTable.get_by_id(int(pid))
-            except ValueError:
-                # find playlist by name
-                playlist = PlaylistTable.get_by_name(pid)
-                if playlist is None:
-                    return {
-                        "msg": "Playlist not found",
-                        "folders": [],
-                        "tracks": [],
-                    }, 404
-
-            tracks = TrackStore.get_tracks_by_trackhashes(
-                playlist.trackhashes[
-                    body.start : body.start + body.limit if body.limit > 0 else None
-                ]
-            )
-
-            return {
-                "path": f"$playlist/{playlist.name}",
-                "folders": [],
-                "tracks": serialize_tracks(tracks),
-            }
-
-        playlists = PlaylistTable.get_all()
-        playlists = sorted(
-            playlists,
-            key=lambda p: datetime.strptime(p.last_updated, "%Y-%m-%d %H:%M:%S"),
-            reverse=True,
-        )
-
-        return {
-            "path": req_dir,
-            "folders": [
-                {
-                    "name": p.name,
-                    "path": f"$playlist/{p.id}",
-                    "trackcount": p.count,
-                }
-                for p in playlists
-            ],
-            "tracks": [],
-        }
-
-    if req_dir == "$favorites":
-        tracks, total = FavoritesTable.get_fav_tracks(body.start, body.limit)
-        tracks = TrackStore.get_tracks_by_trackhashes([t.hash for t in tracks])
-
-        return {
-            "tracks": serialize_tracks(tracks),
-            "folders": [],
-            "path": req_dir,
-        }
 
     # Resolve path to prevent directory traversal attacks
     resolved_path = pathlib.Path(req_dir).resolve()
@@ -203,23 +133,6 @@ def get_folder_tree(body: FolderTree):
         tracksort_reverse=body.tracksort_reverse,
         foldersort_reverse=body.foldersort_reverse,
     )
-
-    if og_req_dir == "$home" and config.showPlaylistsInFolderView:
-        # Get all playlists and return them as a list of folders
-        playlists_item = {
-            "name": "Playlists",
-            "path": "$playlists",
-            "trackcount": sum(p.count for p in PlaylistTable.get_all()),
-        }
-
-        favorites_item = {
-            "name": "Favorites",
-            "path": "$favorites",
-            "trackcount": FavoritesTable.get_fav_tracks(0, -1)[1],
-        }
-
-        results["folders"].insert(0, playlists_item)
-        results["folders"].insert(0, favorites_item)
 
     return results
 
@@ -316,48 +229,6 @@ def list_folders(body: DirBrowserBody):
     return {
         "folders": dirs,
     }
-
-
-class FolderOpenInFileManagerQuery(BaseModel):
-    path: str = Field(
-        description="The path to open in the file manager",
-    )
-
-
-@api.get("/show-in-files")
-def open_in_file_manager(query: FolderOpenInFileManagerQuery):
-    """
-    Open in file manager
-
-    Where the folder of the path is in the file manager of the host, for the client to open it
-    in the browser of the user (the server runs in a container: it has no file manager to open).
-    Path must be within configured root directories. Needs `MUSIX_HOST_PATHS` and
-    `MUSIX_FILES_URL` (501 `not_configured` without them, 501 `not_mapped` when no pair holds
-    the path).
-    """
-    # Resolve path to prevent directory traversal
-    resolved_path = Path(query.path).resolve()
-
-    # Validate path is within root directories
-    if not is_path_within_root_dirs(query.path):
-        return {"success": False, "error": "Path not within allowed directories"}, 403
-
-    if not resolved_path.exists():
-        return {"success": False, "error": "Path does not exist"}, 404
-
-    url_template = files_url_template()
-
-    if url_template is None or not host_path_pairs():
-        return {"success": False, "error": "not_configured"}, 501
-
-    # a song opens its folder
-    folder = resolved_path.parent if resolved_path.is_file() else resolved_path
-    host_path = to_host_path(folder.as_posix())
-
-    if host_path is None:
-        return {"success": False, "error": "not_mapped"}, 501
-
-    return {"success": True, "url_template": url_template, "path": host_path}
 
 
 class GetTracksInPathQuery(BaseModel):

@@ -13,6 +13,18 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.46.0 (2026-12-26)
+
+Reforma geral de interface, idiomas (`pt-BR` / `en-US`), Home, PlayerBar, NowPlaying Desktop, Settings e ponte de atualização no Desktop:
+
+- **Idiomas (`pt-BR` padrão e `en-US`):** tradução completa da interface para português brasileiro como padrão, com seletor no topo de **Configurações > Geral** (antiga *Appearance*, agora com ícone de globo).
+- **Configurações e Sobre unificado:** removidos todos os tons de azul em favor dos tokens neutros/brancos do design system; removidas opções legadas e todo o código morto correspondente (*Display folders in list mode*, *Show inline favorite icon*, *Highlight favorite tracks*, *Simple artist page header*, *Show right-click menu dropdowns on*, *Show playlists in folder view*, *Change your root directories* e tag *experimental* de Letras); adicionado botão de lápis para editar pastas raiz; movidos os ajustes de **Android app** / **iOS app** para dentro de **Sobre**, com subtítulo da versão do app em uso e botão **Verificar atualizações**.
+- **SidePanel:** nova aba **Trilhas sonoras** (*Soundtracks*) abaixo de *Playlists* (`GET /getall/albums?kind=soundtrack`), ícones das tabs reduzidos em 20% (`16px` de glifo) e nova linha **Atualizar** abaixo do perfil quando houver atualização disponível no app Android ou Desktop (`0.6.0`).
+- **Home:** nova seção **Álbum recomendado do dia** (`GET /nothome/daily-album`, sorteio diário determinístico por usuário) abaixo da saudação, e as 4 listas convertidas em carrosséis horizontais de até 30 itens com setas no hover e arraste (*drag-to-scroll*), sem *View history*.
+- **PlayerBar e Volume:** bloco `miniatura + título + artista` limitado a `214px`, timeline estendida por 100% da largura livre, controle de volume fechado por padrão abrindo na vertical para cima no hover, ícones padronizados em `20×20px` e retorno da tag de formato (`FLAC`, `MP3`, etc.) na miniatura.
+- **NowPlaying Desktop:** letras ampliadas e limitadas a `800px` de largura, controles principais centralizados (`gap: 8px`) na mesma linha do trio `volume + letras + fila` agrupado à direita, e clique na capa abrindo a página do álbum.
+- **Listas de faixas e menus de contexto:** clique simples em qualquer área da linha da faixa inicia a reprodução (exceto links, favoritar e menu de opções); submenus abrem sempre no hover sem borda branca e opção *Open in files* removida.
+
 ## 3.45.2 (2026-12-24)
 
 Ajuste visual só de cliente (`musix-webclient`):

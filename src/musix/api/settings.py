@@ -32,7 +32,6 @@ PUBLIC_SETTINGS = (
     "enablePeriodicScans",
     "scanInterval",
     "enableWatchdog",
-    "showPlaylistsInFolderView",
     "enablePlugins",
     "artistArticleAwareSorting",
     "artistSortingArticles",
