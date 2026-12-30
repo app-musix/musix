@@ -13,6 +13,12 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.46.1 (2026-12-30)
+
+Ajuste visual só de cliente (`musix-webclient`):
+
+- **Tela de login:** botão primário **Entrar** migrado do azul legado (`$darkblue`) para os tokens do design system do MUSIX (`--color-neutral-white` de fundo, `--color-background` no texto, hover `--color-neutral-100` e foco de teclado visível).
+
 ## 3.46.0 (2026-12-26)
 
 Reforma geral de interface, idiomas (`pt-BR` / `en-US`), Home, PlayerBar, NowPlaying Desktop, Settings e ponte de atualização no Desktop:
