@@ -40,24 +40,32 @@ class ConnectRegistry:
     def _session(self, userid: int) -> UserSession:
         return self._users.setdefault(userid, UserSession())
 
-    def _prune(self, session: UserSession):
+    def _prune(self, userid: int, session: UserSession):
         now = time.time()
+        removed = False
+        active_removed = False
         for device_id, device in list(session.devices.items()):
             if now - device.last_seen > STALE_AFTER:
                 timer = session.timers.pop(device_id, None)
                 if timer:
                     timer.cancel()
+                removed = True
                 session.devices.pop(device_id, None)
                 session.connections.pop(device_id, None)
                 if session.active_device_id == device_id:
+                    active_removed = True
                     session.active_device_id = None
                     if session.playback_state:
                         session.revision += 1
                         session.playback_state.update(playing=False, revision=session.revision,
                                                       position_updated_at=now)
+        if removed:
+            snapshot = self._snapshot_unpruned(session)
+            events.dispatch_to_user(userid, "connect:devices", snapshot["devices"])
+            if active_removed:
+                events.dispatch_to_user(userid, "connect:state", snapshot)
 
-    def _snapshot(self, session: UserSession) -> dict:
-        self._prune(session)
+    def _snapshot_unpruned(self, session: UserSession) -> dict:
         return {
             "devices": [asdict(d) for d in session.devices.values()
                         if d.device_id in session.connections],
@@ -66,14 +74,18 @@ class ConnectRegistry:
             "server_time": time.time(),
         }
 
+    def _snapshot(self, userid: int, session: UserSession) -> dict:
+        self._prune(userid, session)
+        return self._snapshot_unpruned(session)
+
     def state(self, userid: int) -> dict:
         with self._lock:
-            return self._snapshot(self._session(userid))
+            return self._snapshot(userid, self._session(userid))
 
     def online(self, userid: int, device_id: str | None) -> bool:
         with self._lock:
             session = self._session(userid)
-            self._prune(session)
+            self._prune(userid, session)
             return device_id is not None and device_id in session.connections
 
     def connect(self, userid: int, device_id: str, name: str, device_type: str, platform: str) -> str:
@@ -98,7 +110,7 @@ class ConnectRegistry:
                 device.name, device.device_type, device.platform = name, device_type, platform
             else:
                 session.devices[device_id] = DeviceInfo(device_id, name, device_type, platform, time.time(), time.time())
-            return self._snapshot(session)
+            return self._snapshot(userid, session)
 
     def heartbeat(self, userid: int, device_id: str, token: str):
         with self._lock:
@@ -134,7 +146,7 @@ class ConnectRegistry:
                     session.revision += 1
                     session.playback_state.update(playing=False, revision=session.revision,
                                                   position_updated_at=time.time())
-            snapshot = self._snapshot(session)
+            snapshot = self._snapshot(userid, session)
         events.dispatch_to_user(userid, "connect:devices", snapshot["devices"])
         if active:
             events.dispatch_to_user(userid, "connect:state", snapshot)
@@ -143,7 +155,7 @@ class ConnectRegistry:
                      expected_revision: int | None = None) -> tuple[dict, str | None]:
         with self._lock:
             session = self._session(userid)
-            self._prune(session)
+            self._prune(userid, session)
             if device_id not in session.connections:
                 raise KeyError("Device is offline")
             if not claim_active and expected_revision is not None and expected_revision != session.revision:
@@ -158,12 +170,12 @@ class ConnectRegistry:
                 **(session.playback_state or {}), **state,
                 "revision": session.revision, "position_updated_at": time.time(),
             }
-            return self._snapshot(session), previous if previous != device_id else None
+            return self._snapshot(userid, session), previous if previous != device_id else None
 
     def transfer(self, userid: int, target: str, play: bool, snapshot: dict | None):
         with self._lock:
             session = self._session(userid)
-            self._prune(session)
+            self._prune(userid, session)
             if target not in session.connections:
                 raise KeyError("Device is offline")
             previous = session.active_device_id
@@ -173,7 +185,7 @@ class ConnectRegistry:
                 **(session.playback_state or {}), **(snapshot or {}), "playing": play,
                 "revision": session.revision, "position_updated_at": time.time(),
             }
-            return self._snapshot(session), previous if previous != target else None
+            return self._snapshot(userid, session), previous if previous != target else None
 
 
 connect_registry = ConnectRegistry()

@@ -7,7 +7,7 @@ from flask_openapi3 import OpenAPI
 
 from musix.api import connect, sse
 from musix.events import Events, events
-from musix.store.connect import connect_registry
+from musix.store.connect import ConnectRegistry, STALE_AFTER, connect_registry
 
 
 @pytest.fixture
@@ -149,3 +149,20 @@ def test_stale_revision_cannot_overwrite_current_playback(http):
     assert stale.status_code == 409
     assert client.get("/connect/state", headers=headers[1]).json["playback_state"]["position"] == 12
     stream.close()
+
+
+def test_stale_devices_without_disconnect_timer_are_removed(monkeypatch):
+    registry = ConnectRegistry()
+    sent = []
+    monkeypatch.setattr(events, "dispatch_to_user", lambda *args: sent.append(args))
+    registry.connect(1, "old", "Old", "desktop", "web")
+    registry.connect(1, "current", "Current", "phone", "web")
+    registry.update_state(1, "old", {"playing": True}, True)
+    registry._users[1].devices["old"].last_seen = time.time() - STALE_AFTER - 1
+
+    snapshot = registry.state(1)
+    assert [d["device_id"] for d in snapshot["devices"]] == ["current"]
+    assert snapshot["active_device_id"] is None
+    assert snapshot["playback_state"]["playing"] is False
+    assert not registry.online(1, "old")
+    assert [event[1] for event in sent] == ["connect:devices", "connect:state"]
