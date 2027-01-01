@@ -24,7 +24,7 @@ Action = Literal["play_pause", "play", "pause", "next", "prev", "seek", "set_vol
 
 @api.before_request
 def check_connect_origin():
-    if not connect_origin_allowed(protect_cookie_write=request.method != "GET"):
+    if not connect_origin_allowed(require_cookie_origin=request.method != "GET"):
         return {"error": "Origin is not allowed"}, 403
     if request.content_length and request.content_length > 8 * 1024 * 1024:
         return {"error": "Request is too large"}, 413

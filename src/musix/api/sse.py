@@ -33,7 +33,7 @@ def authenticated_user_id():
 @api.route("/stream")
 def stream_events():
     origin = request.headers.get("Origin")
-    if request.args.get("device_id") and not connect_origin_allowed():
+    if request.args.get("device_id") and not connect_origin_allowed(require_cookie_origin=True):
         return {"error": "Origin is not allowed"}, 403
     userid = authenticated_user_id()
     expires = get_jwt().get("exp") if userid is not None else None

@@ -15,14 +15,27 @@ def origin_key(value: str, *, allow_path: bool = False) -> tuple[str, str, int] 
         return None
 
 
-def connect_origin_allowed(*, protect_cookie_write: bool = False) -> bool:
-    allowed = {origin_key(request.host_url)}
-    allowed.update(origin_key(value) for value in current_app.config.get("CONNECT_ALLOWED_ORIGINS", ()))
+def connect_origin_allowed(*, require_cookie_origin: bool = False) -> bool:
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    configured = {origin_key(value) for value in current_app.config.get("CONNECT_ALLOWED_ORIGINS", ())}
+    configured.discard(None)
+    allowed = set(configured)
+    if fetch_site not in {"same-site", "cross-site", "none"}:
+        # A proxy may terminate TLS while preserving the public Host. Accept
+        # HTTPS for that exact host without trusting forwarded host headers.
+        if request.scheme == "http":
+            allowed.add(origin_key("https://" + request.host + "/"))
+        # A forwarded HTTPS indication only tightens the check. It cannot
+        # authorize any additional origin.
+        if not (request.scheme == "http" and request.headers.get("X-Forwarded-Proto", "").lower() == "https"):
+            allowed.add(origin_key(request.host_url))
     allowed.discard(None)
     origin = request.headers.get("Origin")
     if origin is not None:
         return origin_key(origin) in allowed
+    if fetch_site in {"same-site", "cross-site", "none"}:
+        return origin_key(request.headers.get("Referer", ""), allow_path=True) in configured
     cookie_name = current_app.config.get("JWT_ACCESS_COOKIE_NAME", "access_token_cookie")
-    if protect_cookie_write and cookie_name in request.cookies:
+    if require_cookie_origin and cookie_name in request.cookies:
         return origin_key(request.headers.get("Referer", ""), allow_path=True) in allowed
     return True
