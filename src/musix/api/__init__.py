@@ -22,6 +22,7 @@ from musix.api import (
     stream,
     track,
     backup_and_restore,
+    connect,
 )
 
 from musix.api.plugins import lyrics as lyrics_plugin
@@ -31,5 +32,5 @@ __all__ = [
     "album", "artist", "collections", "colors", "favorites", "folder", "imgserver", "playlist", "search", "settings",
     "lyrics", "plugins", "scrobble", "home", "getall", "auth", "stream", "track", "backup_and_restore", "events",
 
-    "lyrics_plugin",
+    "lyrics_plugin", "connect",
 ]

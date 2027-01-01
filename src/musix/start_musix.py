@@ -132,7 +132,7 @@ def start_musix(host: str, port: int):
         port=port,
         interface=Interfaces.WSGI,
         workers=1,
-        blocking_threads=8,
+        blocking_threads=24,
         workers_kill_timeout=1,
     )
 
