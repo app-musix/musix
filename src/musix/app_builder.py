@@ -99,6 +99,7 @@ def load_endpoints(web: OpenAPI):
 
         # Events
         web.register_api(musix_api.events)
+        web.register_api(musix_api.connect.api)
 
 
 def load_plugins(web: OpenAPI):

@@ -13,6 +13,10 @@ Formato MAIOR.MENOR.CORREÇÃO, lido de `version.txt`:
 - **MAIOR** só em mudança grande ou incompatível (formato do banco, quebra de API, migração manual) ou ao acompanhar um MAIOR do upstream. Quem decide é o Rodrigo.
 - **Toda entrega publicada sobe a versão**, uma por prompt, na ordem em que é publicada (o app mostra a versão que está rodando).
 
+## 3.47.0 (2027-01-01)
+
+- MUSIX Connect compartilha a presença e a sessão de reprodução entre dispositivos da mesma conta, com transferência e comandos remotos via SSE.
+
 ## 3.46.1 (2026-12-30)
 
 Ajuste visual só de cliente (`musix-webclient`):
