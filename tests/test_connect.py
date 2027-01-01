@@ -28,6 +28,8 @@ def http():
     for session in connect_registry._users.values():
         for timer in session.timers.values():
             timer.cancel()
+        if session.pending:
+            session.pending.timer.cancel()
     connect_registry._users.clear()
 
 
@@ -74,8 +76,17 @@ def test_transfer_commands_and_revision(http):
     assert next_message(tablet)["event"] == "connect:state"
     result = client.post("/connect/transfer", headers=headers[1],
                          json={"target_device_id": "tablet", "play": True})
+    assert result.status_code == 202
     assert result.json["playback_state"]["revision"] > first
-    assert next_message(pc)["event"] == "connect:pause_local"
+    assert result.json["active_device_id"] == "pc"
+    pause = next_message(pc)
+    assert pause["event"] == "connect:pause_local"
+    assert next_message(tablet)["event"] == "connect:state"
+    ack = {"from_device_id": "pc", "handoff_id": pause["data"]["handoff_id"]}
+    assert client.post("/connect/pause_ack", headers=headers[1],
+                       json={**ack, "from_device_id": "tablet"}).status_code == 409
+    assert client.post("/connect/pause_ack", headers=headers[1], json=ack).status_code == 200
+    assert client.post("/connect/pause_ack", headers=headers[1], json=ack).status_code == 409
     assert next_message(tablet)["event"] == "connect:transfer"
     result = client.post("/connect/command", headers=headers[1],
                          json={"from_device_id": "pc", "action": "seek", "payload": {"position": 20}})
@@ -239,6 +250,75 @@ def test_stale_claim_cannot_take_over_newer_playback():
     with pytest.raises(ValueError):
         registry.update_state(1, "a", {"playing": True}, True, expected_revision=0)
     assert registry.state(1)["active_device_id"] == "b"
+
+
+def test_claim_requires_a_handoff_and_timeout_keeps_previous_device():
+    registry = ConnectRegistry()
+    for device in ("a", "b"):
+        registry.connect(1, device, device, "desktop", "web")
+    registry.update_state(1, "a", {"playing": True}, True)
+    with pytest.raises(ValueError):
+        registry.update_state(1, "b", {"playing": True}, True)
+    pending, cancelled = [], []
+    snapshot, waiting = registry.begin_transfer(
+        1, "b", True, None, lambda _, device, key: pending.append((device, key)),
+        lambda _, device, key: cancelled.append((device, key)), lambda *_: None,
+    )
+    assert waiting and snapshot["active_device_id"] == "a"
+    device, key = pending[0]
+    registry._expire_transfer(1, key)
+    assert cancelled == [(device, key)]
+    assert registry.state(1)["active_device_id"] == "a"
+    with pytest.raises(ValueError):
+        registry.acknowledge_pause(1, "a", key, lambda *_: None)
+
+
+def test_same_document_reconnect_replaces_stream_but_clone_collides(http):
+    client, headers = http
+    path = "/events/stream?device_id=pc&connection_id=document-one"
+    old = client.get(path, headers=headers[1], buffered=False)
+    next_message(old)
+    client.post("/connect/state", headers=headers[1],
+                json={"from_device_id": "pc", "claim_active": True, "playing": True})
+    new = client.get(path, headers=headers[1], buffered=False)
+    assert next_message(new)["event"] == "connect:init"
+    old.close()
+    assert client.get("/connect/state", headers=headers[1]).json["active_device_id"] == "pc"
+    clone = client.get(path.replace("document-one", "document-two"), headers=headers[1], buffered=False)
+    assert next_message(clone)["event"] == "connect:collision"
+    clone.close()
+    new.close()
+
+
+def test_stream_stops_when_authentication_is_revoked(http, monkeypatch):
+    client, headers = http
+    original = events.listen
+
+    def fast_listen(**kwargs):
+        kwargs["timeout"] = 0.01
+        return original(**kwargs)
+
+    monkeypatch.setattr(events, "listen", fast_listen)
+    monkeypatch.setattr(sse, "AUTH_RECHECK_INTERVAL", 0)
+    stream = open_stream(client, headers[1], "pc")
+    next_message(stream)
+    monkeypatch.setattr(sse, "authenticated_user_id", lambda: None)
+    assert list(stream.response) == []
+    stream.close()
+
+
+def test_large_queue_is_accepted(http, monkeypatch):
+    client, headers = http
+    monkeypatch.setattr(connect.TrackStore, "get_tracks_by_trackhashes", lambda _: [])
+    stream = open_stream(client, headers[1], "pc")
+    next_message(stream)
+    hashes = [f"track-{i}" for i in range(5001)]
+    response = client.post("/connect/state", headers=headers[1], json={
+        "from_device_id": "pc", "claim_active": True, "trackhashes": hashes,
+    })
+    assert response.status_code == 200
+    assert len(response.json["playback_state"]["trackhashes"]) == len(hashes)
+    stream.close()
 
 
 def test_remote_queue_move_validates_indices(http):

@@ -279,7 +279,10 @@ class TrackStore:
 
         # sort the tracks in the order of the given trackhashes
         if type(trackhashes) is list:
-            tracks.sort(key=lambda t: trackhashes.index(t.trackhash))
+            order = {}
+            for index, trackhash in enumerate(trackhashes):
+                order.setdefault(trackhash, index)
+            tracks.sort(key=lambda t: order[t.trackhash])
 
         return tracks
 

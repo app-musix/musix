@@ -9,6 +9,7 @@ from musix.events import events
 
 DISCONNECT_GRACE = 4.0
 STALE_AFTER = 35.0
+HANDOFF_TIMEOUT = 8.0
 
 
 @dataclass
@@ -22,6 +23,17 @@ class DeviceInfo:
 
 
 @dataclass
+class PendingTransfer:
+    handoff_id: str
+    previous: str
+    target: str
+    play: bool
+    state: dict | None
+    timer: threading.Timer
+    on_cancel: Callable
+
+
+@dataclass
 class UserSession:
     devices: dict[str, DeviceInfo] = field(default_factory=dict)
     connections: dict[str, str] = field(default_factory=dict)
@@ -29,13 +41,14 @@ class UserSession:
     active_device_id: str | None = None
     playback_state: dict | None = None
     revision: int = 0
+    pending: PendingTransfer | None = None
 
 
 class ConnectRegistry:
     """Ephemeral, account-scoped presence and playback state."""
 
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._users: dict[int, UserSession] = {}
 
     def _session(self, userid: int) -> UserSession:
@@ -51,6 +64,8 @@ class ConnectRegistry:
                 if timer:
                     timer.cancel()
                 removed = True
+                if session.pending and device_id in (session.pending.previous, session.pending.target):
+                    self._cancel_pending(userid, session)
                 session.devices.pop(device_id, None)
                 session.connections.pop(device_id, None)
                 if session.active_device_id == device_id:
@@ -138,6 +153,8 @@ class ConnectRegistry:
             if session.connections.get(device_id) != token:
                 return
             session.timers.pop(device_id, None)
+            if session.pending and device_id in (session.pending.previous, session.pending.target):
+                self._cancel_pending(userid, session)
             session.connections.pop(device_id, None)
             session.devices.pop(device_id, None)
             active = session.active_device_id == device_id
@@ -162,8 +179,12 @@ class ConnectRegistry:
                 raise KeyError("Device is offline")
             if expected_revision is not None and expected_revision != session.revision:
                 raise ValueError("Playback revision changed")
+            if session.pending:
+                raise ValueError("Transfer in progress")
             previous = session.active_device_id
             if claim_active:
+                if previous not in (None, device_id):
+                    raise ValueError("Transfer required")
                 session.active_device_id = device_id
             elif previous != device_id:
                 raise ValueError("Device is not active")
@@ -177,6 +198,65 @@ class ConnectRegistry:
             if on_change:
                 on_change(snapshot, previous)
             return snapshot, previous
+
+    def _cancel_pending(self, userid: int, session: UserSession):
+        pending = session.pending
+        if not pending:
+            return
+        pending.timer.cancel()
+        session.pending = None
+        session.revision += 1
+        if session.playback_state:
+            session.playback_state["revision"] = session.revision
+        pending.on_cancel(self._snapshot_unpruned(session), pending.previous, pending.handoff_id)
+
+    def _expire_transfer(self, userid: int, handoff_id: str):
+        with self._lock:
+            session = self._session(userid)
+            if session.pending and session.pending.handoff_id == handoff_id:
+                self._cancel_pending(userid, session)
+
+    def begin_transfer(self, userid: int, target: str, play: bool, state: dict | None,
+                       on_pending: Callable, on_cancel: Callable, on_change: Callable) -> tuple[dict, bool]:
+        with self._lock:
+            session = self._session(userid)
+            self._prune(userid, session)
+            if target not in session.connections:
+                raise KeyError("Device is offline")
+            if session.pending:
+                raise ValueError("Transfer in progress")
+            previous = session.active_device_id
+            if previous is None or previous == target:
+                snapshot, _ = self.transfer(userid, target, play, state, on_change)
+                return snapshot, False
+            handoff_id = str(uuid4())
+            timer = threading.Timer(HANDOFF_TIMEOUT, self._expire_transfer, args=(userid, handoff_id))
+            timer.daemon = True
+            session.pending = PendingTransfer(handoff_id, previous, target, play, state, timer, on_cancel)
+            session.revision += 1
+            if session.playback_state:
+                session.playback_state["revision"] = session.revision
+            snapshot = self._snapshot_unpruned(session)
+            on_pending(snapshot, previous, handoff_id)
+            timer.start()
+            return snapshot, True
+
+    def acknowledge_pause(self, userid: int, device_id: str, handoff_id: str,
+                          on_change: Callable) -> dict:
+        with self._lock:
+            session = self._session(userid)
+            self._prune(userid, session)
+            pending = session.pending
+            if not pending or pending.previous != device_id or pending.handoff_id != handoff_id:
+                raise ValueError("Transfer is unavailable")
+            if pending.target not in session.connections:
+                self._cancel_pending(userid, session)
+                raise KeyError("Device is offline")
+            pending.timer.cancel()
+            session.pending = None
+            result, _ = self.transfer(userid, pending.target, pending.play, pending.state,
+                                      lambda snapshot, _: on_change(snapshot, None))
+            return result
 
     def transfer(self, userid: int, target: str, play: bool, snapshot: dict | None,
                  on_change: Callable | None = None):

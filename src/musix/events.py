@@ -19,6 +19,7 @@ class Listener:
     queue: queue.Queue
     userid: int | None
     device_id: str | None
+    connection_id: str | None = None
     closed: threading.Event = field(default_factory=threading.Event)
 
 
@@ -76,14 +77,17 @@ class Events:
 
     def listen(self, timeout: float | None = 5, userid: int | None = None,
                device_id: str | None = None, on_heartbeat: Callable | None = None,
-               on_open: Callable | None = None) -> Generator[tuple[str, Any], None, None]:
+               on_open: Callable | None = None, connection_id: str | None = None) -> Generator[tuple[str, Any], None, None]:
         listener_id = str(uuid4())
-        listener = Listener(queue.Queue(maxsize=100), userid, device_id)
+        listener = Listener(queue.Queue(maxsize=100), userid, device_id, connection_id)
         with self._lock:
-            duplicate = userid is not None and bool(device_id) and any(
-                (old.userid, old.device_id) == (userid, device_id) for old in self._listeners.values()
-            )
+            matching = [(key, old) for key, old in self._listeners.items()
+                        if userid is not None and device_id and (old.userid, old.device_id) == (userid, device_id)]
+            duplicate = any(not connection_id or old.connection_id != connection_id for _, old in matching)
             if not duplicate:
+                for key, old in matching:
+                    self._close(old)
+                    del self._listeners[key]
                 self._listeners[listener_id] = listener
         if duplicate:
             yield ("collision", {"type": "connect:collision", "data": {}, "timestamp": time.time()})
@@ -98,11 +102,11 @@ class Events:
                     event = listener.queue.get(timeout=timeout)
                     if event is _CLOSED or listener.closed.is_set():
                         return
-                    if on_heartbeat:
-                        on_heartbeat()
+                    if on_heartbeat and on_heartbeat() is False:
+                        return
                 except queue.Empty:
-                    if on_heartbeat:
-                        on_heartbeat()
+                    if on_heartbeat and on_heartbeat() is False:
+                        return
                     event = Event("heartbeat", "heartbeat", None, time.time())
                 yield (event.id, {"type": event.type, "data": event.data, "timestamp": event.timestamp})
         finally:

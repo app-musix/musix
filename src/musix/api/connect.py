@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from flask import request
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -25,6 +25,8 @@ Action = Literal["play_pause", "play", "pause", "next", "prev", "seek", "set_vol
 def check_connect_origin():
     if not connect_origin_allowed(protect_cookie_write=request.method != "GET"):
         return {"error": "Origin is not allowed"}, 403
+    if request.content_length and request.content_length > 8 * 1024 * 1024:
+        return {"error": "Request is too large"}, 413
 
 
 class ConnectModel(BaseModel):
@@ -39,7 +41,7 @@ class DeviceBody(ConnectModel):
 
 
 class Playback(ConnectModel):
-    trackhashes: list[str] = Field(default_factory=list, max_length=5000)
+    trackhashes: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(default_factory=list)
     current_index: int = Field(default=0, ge=0)
     source_label: str = Field(default="", max_length=300)
     playing: bool = False
@@ -59,6 +61,11 @@ class TransferBody(ConnectModel):
     target_device_id: DeviceId = Field(pattern=DEVICE_PATTERN)
     play: bool = True
     snapshot: Playback | None = None
+
+
+class PauseAckBody(ConnectModel):
+    from_device_id: DeviceId = Field(pattern=DEVICE_PATTERN)
+    handoff_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
 
 
 class CommandBody(ConnectModel):
@@ -142,12 +149,41 @@ def transfer():
     userid = user_id()
     data = playback_data(body.snapshot) if body.snapshot else None
     try:
-        snapshot, _ = connect_registry.transfer(
+        def pending(snapshot, previous, handoff_id):
+            events.dispatch_to_device(userid, previous, "connect:pause_local", {
+                "revision": snapshot["playback_state"]["revision"], "handoff_id": handoff_id,
+            })
+            events.dispatch_to_user(userid, "connect:state", snapshot)
+
+        def cancel(snapshot, previous, handoff_id):
+            events.dispatch_to_device(userid, previous, "connect:handoff_cancel", {"handoff_id": handoff_id})
+            events.dispatch_to_user(userid, "connect:state", snapshot)
+
+        snapshot, pending = connect_registry.begin_transfer(
             userid, body.target_device_id, body.play, data,
+            on_pending=pending, on_cancel=cancel,
             on_change=lambda snapshot, previous: announce_transfer(userid, body.target_device_id, body.play, snapshot, previous),
         )
-    except KeyError:
-        return {"error": "Device is offline"}, 409
+    except (KeyError, ValueError):
+        return {"error": "Transfer unavailable"}, 409
+    return snapshot, 202 if pending else 200
+
+
+@api.post("/pause_ack")
+@jwt_required()
+def pause_ack():
+    body = parse(PauseAckBody)
+    if body is None:
+        return {"error": "Invalid acknowledgement"}, 400
+    userid = user_id()
+    try:
+        snapshot = connect_registry.acknowledge_pause(
+            userid, body.from_device_id, body.handoff_id,
+            lambda snapshot, _: announce_transfer(userid, snapshot["active_device_id"],
+                                                   snapshot["playback_state"]["playing"], snapshot, None),
+        )
+    except (KeyError, ValueError):
+        return {"error": "Transfer unavailable"}, 409
     return snapshot
 
 
@@ -182,11 +218,11 @@ def command():
     payload = dict(body.payload)
     if body.action == "queue_move":
         indices = (payload.get("from_index"), payload.get("to_index"))
-        if not all(type(index) is int and 0 <= index < 5000 for index in indices):
+        if not all(type(index) is int and index >= 0 for index in indices):
             return {"error": "Invalid queue indices"}, 400
     if body.action in {"play_tracks", "play_next", "add_to_queue"} and "trackhashes" in payload:
         hashes = payload["trackhashes"]
-        if not isinstance(hashes, list) or len(hashes) > 5000 or not all(isinstance(h, str) for h in hashes):
+        if not isinstance(hashes, list) or not all(isinstance(h, str) and 0 < len(h) <= 256 for h in hashes):
             return {"error": "Invalid tracks"}, 400
         payload["tracks"] = serialize_tracks(TrackStore.get_tracks_by_trackhashes(hashes))
     events.dispatch_to_device(userid, target, "connect:command", {"action": body.action, "payload": payload})
