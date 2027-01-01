@@ -221,22 +221,42 @@ def test_connect_accepts_public_https_origin_behind_tls_proxy(http):
     client.application.config["JWT_COOKIE_CSRF_PROTECT"] = False
     client.set_cookie("access_token_cookie", headers[1]["Authorization"].removeprefix("Bearer "),
                       domain="musix.example")
-    proxy = {"X-Forwarded-Proto": "https", "Origin": "https://musix.example"}
+    proxy = {"Sec-Fetch-Site": "same-origin", "Origin": "https://musix.example"}
     base = "http://musix.example"
     assert client.get("/connect/state", base_url=base, headers=proxy).status_code == 200
     assert client.post("/connect/register", base_url=base, headers=proxy,
                        json={"device_id": "pc", "name": "PC"}).status_code == 200
     assert client.post("/connect/register", base_url=base,
-                       headers={"X-Forwarded-Proto": "https", "Referer": "https://musix.example/player"},
+                       headers={"Sec-Fetch-Site": "same-origin", "Referer": "https://musix.example/player"},
                        json={"device_id": "pc", "name": "PC"}).status_code == 200
     stream = client.get("/events/stream?device_id=pc", base_url=base, headers=proxy, buffered=False)
     assert stream.status_code == 200
     stream.close()
-    for origin in ("https://evil.example", "http://musix.example", "null"):
+    for origin in ("https://evil.example", "null"):
         forged = {**proxy, "Origin": origin, "X-Forwarded-Host": "evil.example"}
         assert client.get("/connect/state", base_url=base, headers=forged).status_code == 403
+    # Older WebViews do not send Fetch Metadata.
     assert client.get("/connect/state", base_url=base,
-                      headers={"Origin": "https://musix.example"}).status_code == 403
+                      headers={"Origin": "https://musix.example"}).status_code == 200
+    assert client.get("/connect/state", base_url=base, headers={
+        "Origin": "https://evil.example", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "evil.example",
+    }).status_code == 403
+    assert client.get("/connect/state", base_url=base, headers={
+        "Origin": "http://musix.example", "Sec-Fetch-Site": "cross-site",
+    }).status_code == 403
+    assert client.get("/connect/state", base_url=base, headers={
+        "Origin": "http://musix.example", "X-Forwarded-Proto": "https",
+    }).status_code == 403
+    for site in ("cross-site", "same-site", "none"):
+        assert client.get("/events/stream?device_id=pc", base_url=base,
+                          headers={"Sec-Fetch-Site": site}).status_code == 403
+    assert client.get("/events/stream?device_id=pc", base_url=base).status_code == 403
+    assert client.get("/events/stream?device_id=pc", base_url=base,
+                      headers={"Referer": "https://evil.example/"}).status_code == 403
+    stream = client.get("/events/stream?device_id=pc", base_url=base,
+                        headers={"Referer": "https://musix.example/player"}, buffered=False)
+    assert stream.status_code == 200
+    stream.close()
 
 
 def test_transitions_publish_in_revision_order():
