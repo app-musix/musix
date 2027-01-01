@@ -82,8 +82,11 @@ def test_transfer_commands_and_revision(http):
     pause = next_message(pc)
     assert pause["event"] == "connect:pause_local"
     assert next_message(tablet)["event"] == "connect:state"
-    ack = {"from_device_id": "pc", "handoff_id": pause["data"]["handoff_id"],
+    ack = {"from_device_id": "pc", "handoff_id": pause["data"]["handoff_id"], "ack_token": pause["data"]["ack_token"],
            "snapshot": {"position": 23, "current_index": 1}}
+    assert "ack_token" not in result.json
+    assert client.post("/connect/pause_ack", headers=headers[1],
+                       json={**ack, "ack_token": "x" * 43}).status_code == 409
     assert client.post("/connect/pause_ack", headers=headers[1],
                        json={**ack, "from_device_id": "tablet"}).status_code == 409
     acknowledged = client.post("/connect/pause_ack", headers=headers[1], json=ack)
@@ -266,7 +269,7 @@ def test_claim_requires_a_handoff_and_timeout_keeps_previous_device():
         registry.update_state(1, "b", {"playing": True}, True)
     pending, cancelled = [], []
     snapshot, waiting = registry.begin_transfer(
-        1, "b", True, None, lambda _, device, key: pending.append((device, key)),
+        1, "b", True, None, lambda _, device, key, token: pending.append((device, key)),
         lambda _, device, key: cancelled.append((device, key)), lambda *_: None,
     )
     assert waiting and snapshot["active_device_id"] == "a"
@@ -277,7 +280,7 @@ def test_claim_requires_a_handoff_and_timeout_keeps_previous_device():
     assert registry.state(1)["active_device_id"] == "a"
     assert registry.state(1)["handoff_id"] is None
     with pytest.raises(ValueError):
-        registry.acknowledge_pause(1, "a", key, {}, lambda *_: None)
+        registry.acknowledge_pause(1, "a", key, "invalid", {}, lambda *_: None)
 
 
 def test_same_document_reconnect_replaces_stream_but_clone_collides(http):

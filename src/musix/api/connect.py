@@ -79,6 +79,7 @@ class TransferBody(ConnectModel):
 class PauseAckBody(ConnectModel):
     from_device_id: DeviceId = Field(pattern=DEVICE_PATTERN)
     handoff_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
+    ack_token: str = Field(min_length=32, max_length=128, pattern=r"^[a-zA-Z0-9_-]+$")
     snapshot: Playback
 
 
@@ -163,9 +164,9 @@ def transfer():
     userid = user_id()
     data = playback_data(body.snapshot) if body.snapshot else None
     try:
-        def pending(snapshot, previous, handoff_id):
+        def pending(snapshot, previous, handoff_id, ack_token):
             events.dispatch_to_device(userid, previous, "connect:pause_local", {
-                "revision": snapshot["playback_state"]["revision"], "handoff_id": handoff_id,
+                "revision": snapshot["playback_state"]["revision"], "handoff_id": handoff_id, "ack_token": ack_token,
             })
             events.dispatch_to_user(userid, "connect:state", snapshot)
 
@@ -192,7 +193,7 @@ def pause_ack():
     userid = user_id()
     try:
         snapshot = connect_registry.acknowledge_pause(
-            userid, body.from_device_id, body.handoff_id, playback_data(body.snapshot),
+            userid, body.from_device_id, body.handoff_id, body.ack_token, playback_data(body.snapshot),
             lambda snapshot, _: announce_transfer(userid, snapshot["active_device_id"],
                                                    snapshot["playback_state"]["playing"], snapshot, None),
         )

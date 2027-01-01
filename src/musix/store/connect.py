@@ -1,4 +1,5 @@
 import copy
+import secrets
 import threading
 import time
 from dataclasses import asdict, dataclass, field
@@ -25,6 +26,7 @@ class DeviceInfo:
 @dataclass
 class PendingTransfer:
     handoff_id: str
+    ack_token: str = field(repr=False)
     previous: str
     target: str
     play: bool
@@ -230,24 +232,26 @@ class ConnectRegistry:
                 snapshot, _ = self.transfer(userid, target, play, state, on_change)
                 return snapshot, False
             handoff_id = str(uuid4())
+            ack_token = secrets.token_urlsafe(32)
             timer = threading.Timer(HANDOFF_TIMEOUT, self._expire_transfer, args=(userid, handoff_id))
             timer.daemon = True
-            session.pending = PendingTransfer(handoff_id, previous, target, play, timer, on_cancel)
+            session.pending = PendingTransfer(handoff_id, ack_token, previous, target, play, timer, on_cancel)
             session.revision += 1
             if session.playback_state:
                 session.playback_state["revision"] = session.revision
             snapshot = self._snapshot_unpruned(session)
-            on_pending(snapshot, previous, handoff_id)
+            on_pending(snapshot, previous, handoff_id, ack_token)
             timer.start()
             return snapshot, True
 
-    def acknowledge_pause(self, userid: int, device_id: str, handoff_id: str, state: dict,
+    def acknowledge_pause(self, userid: int, device_id: str, handoff_id: str, ack_token: str, state: dict,
                           on_change: Callable) -> dict:
         with self._lock:
             session = self._session(userid)
             self._prune(userid, session)
             pending = session.pending
-            if not pending or pending.previous != device_id or pending.handoff_id != handoff_id:
+            if (not pending or pending.previous != device_id or pending.handoff_id != handoff_id
+                    or not secrets.compare_digest(pending.ack_token, ack_token)):
                 raise ValueError("Transfer is unavailable")
             if pending.target not in session.connections:
                 self._cancel_pending(userid, session)
