@@ -16,7 +16,12 @@ def origin_key(value: str, *, allow_path: bool = False) -> tuple[str, str, int] 
 
 
 def connect_origin_allowed(*, protect_cookie_write: bool = False) -> bool:
-    allowed = {origin_key(request.host_url)}
+    # A TLS-terminating proxy can forward HTTP while preserving the public Host.
+    # Never use X-Forwarded-Host to expand the set of accepted origins.
+    public_url = request.host_url
+    if request.scheme == "http" and request.headers.get("X-Forwarded-Proto", "").lower() == "https":
+        public_url = "https://" + request.host + "/"
+    allowed = {origin_key(public_url)}
     allowed.update(origin_key(value) for value in current_app.config.get("CONNECT_ALLOWED_ORIGINS", ()))
     allowed.discard(None)
     origin = request.headers.get("Origin")
