@@ -28,7 +28,6 @@ class PendingTransfer:
     previous: str
     target: str
     play: bool
-    state: dict | None
     timer: threading.Timer
     on_cancel: Callable
 
@@ -87,6 +86,7 @@ class ConnectRegistry:
                         if d.device_id in session.connections],
             "active_device_id": session.active_device_id,
             "playback_state": copy.deepcopy(session.playback_state),
+            "handoff_id": session.pending.handoff_id if session.pending else None,
             "server_time": time.time(),
         }
 
@@ -232,7 +232,7 @@ class ConnectRegistry:
             handoff_id = str(uuid4())
             timer = threading.Timer(HANDOFF_TIMEOUT, self._expire_transfer, args=(userid, handoff_id))
             timer.daemon = True
-            session.pending = PendingTransfer(handoff_id, previous, target, play, state, timer, on_cancel)
+            session.pending = PendingTransfer(handoff_id, previous, target, play, timer, on_cancel)
             session.revision += 1
             if session.playback_state:
                 session.playback_state["revision"] = session.revision
@@ -241,7 +241,7 @@ class ConnectRegistry:
             timer.start()
             return snapshot, True
 
-    def acknowledge_pause(self, userid: int, device_id: str, handoff_id: str,
+    def acknowledge_pause(self, userid: int, device_id: str, handoff_id: str, state: dict,
                           on_change: Callable) -> dict:
         with self._lock:
             session = self._session(userid)
@@ -254,7 +254,7 @@ class ConnectRegistry:
                 raise KeyError("Device is offline")
             pending.timer.cancel()
             session.pending = None
-            result, _ = self.transfer(userid, pending.target, pending.play, pending.state,
+            result, _ = self.transfer(userid, pending.target, pending.play, state,
                                       lambda snapshot, _: on_change(snapshot, None))
             return result
 

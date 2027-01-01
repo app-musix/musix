@@ -38,6 +38,10 @@ def stream_events():
     userid = authenticated_user_id()
     expires = get_jwt().get("exp") if userid is not None else None
     device_id = request.args.get("device_id", "")
+    if device_id and userid is None:
+        return {"error": "Authentication required"}, 401
+    if device_id and not DEVICE_ID.fullmatch(device_id):
+        return {"error": "Invalid device"}, 400
     connection_id = request.args.get("connection_id") or None
     if connection_id and not DEVICE_ID.fullmatch(connection_id):
         return {"error": "Invalid connection"}, 400

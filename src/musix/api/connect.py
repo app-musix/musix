@@ -18,7 +18,8 @@ DeviceId = str
 DEVICE_PATTERN = r"^[a-zA-Z0-9._:-]{1,128}$"
 Action = Literal["play_pause", "play", "pause", "next", "prev", "seek", "set_volume",
                  "set_repeat", "shuffle", "play_tracks", "play_next", "add_to_queue",
-                 "queue_play_index", "queue_remove_index", "queue_toggle_repeat", "queue_clear", "queue_move"]
+                 "queue_play_index", "queue_remove_index", "queue_toggle_repeat", "queue_clear", "queue_move",
+                 "queue_group_repeat", "queue_group_shuffle", "queue_group_remove", "queue_group_move"]
 
 
 @api.before_request
@@ -40,6 +41,14 @@ class DeviceBody(ConnectModel):
     platform: str = Field(default="web", max_length=40)
 
 
+class QueueGroupBody(ConnectModel):
+    id: str = Field(min_length=1, max_length=128)
+    type: Literal["album", "playlist"]
+    name: str = Field(max_length=300)
+    albumhash: str | None = Field(default=None, max_length=256)
+    pid: int | None = None
+
+
 class Playback(ConnectModel):
     trackhashes: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(default_factory=list)
     current_index: int = Field(default=0, ge=0)
@@ -49,6 +58,10 @@ class Playback(ConnectModel):
     volume: float = Field(default=1, ge=0, le=1)
     muted: bool = False
     repeat: int | bool = False
+    repeat_indices: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)
+    groups: dict[str, QueueGroupBody] = Field(default_factory=dict)
+    track_groups: list[str | None] = Field(default_factory=list)
+    repeat_groups: list[str] = Field(default_factory=list)
 
 
 class StateBody(Playback):
@@ -66,6 +79,7 @@ class TransferBody(ConnectModel):
 class PauseAckBody(ConnectModel):
     from_device_id: DeviceId = Field(pattern=DEVICE_PATTERN)
     handoff_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
+    snapshot: Playback
 
 
 class CommandBody(ConnectModel):
@@ -178,7 +192,7 @@ def pause_ack():
     userid = user_id()
     try:
         snapshot = connect_registry.acknowledge_pause(
-            userid, body.from_device_id, body.handoff_id,
+            userid, body.from_device_id, body.handoff_id, playback_data(body.snapshot),
             lambda snapshot, _: announce_transfer(userid, snapshot["active_device_id"],
                                                    snapshot["playback_state"]["playing"], snapshot, None),
         )
@@ -220,6 +234,12 @@ def command():
         indices = (payload.get("from_index"), payload.get("to_index"))
         if not all(type(index) is int and index >= 0 for index in indices):
             return {"error": "Invalid queue indices"}, 400
+    if body.action in {"queue_group_repeat", "queue_group_shuffle", "queue_group_remove", "queue_group_move"}:
+        group_id = payload.get("id")
+        if not isinstance(group_id, str) or not 0 < len(group_id) <= 128:
+            return {"error": "Invalid queue group"}, 400
+        if body.action == "queue_group_move" and (type(payload.get("slot")) is not int or payload["slot"] < 0):
+            return {"error": "Invalid queue slot"}, 400
     if body.action in {"play_tracks", "play_next", "add_to_queue"} and "trackhashes" in payload:
         hashes = payload["trackhashes"]
         if not isinstance(hashes, list) or not all(isinstance(h, str) and 0 < len(h) <= 256 for h in hashes):

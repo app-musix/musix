@@ -75,17 +75,21 @@ def test_transfer_commands_and_revision(http):
     first = result.json["playback_state"]["revision"]
     assert next_message(tablet)["event"] == "connect:state"
     result = client.post("/connect/transfer", headers=headers[1],
-                         json={"target_device_id": "tablet", "play": True})
+                         json={"target_device_id": "tablet", "play": True, "snapshot": {"position": 1}})
     assert result.status_code == 202
     assert result.json["playback_state"]["revision"] > first
     assert result.json["active_device_id"] == "pc"
     pause = next_message(pc)
     assert pause["event"] == "connect:pause_local"
     assert next_message(tablet)["event"] == "connect:state"
-    ack = {"from_device_id": "pc", "handoff_id": pause["data"]["handoff_id"]}
+    ack = {"from_device_id": "pc", "handoff_id": pause["data"]["handoff_id"],
+           "snapshot": {"position": 23, "current_index": 1}}
     assert client.post("/connect/pause_ack", headers=headers[1],
                        json={**ack, "from_device_id": "tablet"}).status_code == 409
-    assert client.post("/connect/pause_ack", headers=headers[1], json=ack).status_code == 200
+    acknowledged = client.post("/connect/pause_ack", headers=headers[1], json=ack)
+    assert acknowledged.status_code == 200
+    assert acknowledged.json["playback_state"]["position"] == 23
+    assert acknowledged.json["playback_state"]["current_index"] == 1
     assert client.post("/connect/pause_ack", headers=headers[1], json=ack).status_code == 409
     assert next_message(tablet)["event"] == "connect:transfer"
     result = client.post("/connect/command", headers=headers[1],
@@ -108,7 +112,8 @@ def test_anonymous_stream_cannot_receive_connect(http, monkeypatch):
         return original(**kwargs)
 
     monkeypatch.setattr(events, "listen", fast_listen)
-    anonymous = open_stream(client, {}, "anonymous")
+    assert open_stream(client, {}, "anonymous").status_code == 401
+    anonymous = client.get("/events/stream", buffered=False)
     assert next_message(anonymous)["type"] == "heartbeat"
     events.dispatch_to_user(1, "connect:state", {"secret": True})
     events.dispatch("legacy", {"ok": True})
@@ -266,11 +271,13 @@ def test_claim_requires_a_handoff_and_timeout_keeps_previous_device():
     )
     assert waiting and snapshot["active_device_id"] == "a"
     device, key = pending[0]
+    assert snapshot["handoff_id"] == key
     registry._expire_transfer(1, key)
     assert cancelled == [(device, key)]
     assert registry.state(1)["active_device_id"] == "a"
+    assert registry.state(1)["handoff_id"] is None
     with pytest.raises(ValueError):
-        registry.acknowledge_pause(1, "a", key, lambda *_: None)
+        registry.acknowledge_pause(1, "a", key, {}, lambda *_: None)
 
 
 def test_same_document_reconnect_replaces_stream_but_clone_collides(http):
@@ -318,6 +325,27 @@ def test_large_queue_is_accepted(http, monkeypatch):
     })
     assert response.status_code == 200
     assert len(response.json["playback_state"]["trackhashes"]) == len(hashes)
+    stream.close()
+
+
+def test_queue_repeat_metadata_and_group_commands(http):
+    client, headers = http
+    stream = open_stream(client, headers[1], "pc")
+    next_message(stream)
+    group = {"id": "album-1", "type": "album", "name": "Album", "albumhash": "hash"}
+    state = client.post("/connect/state", headers=headers[1], json={
+        "from_device_id": "pc", "claim_active": True, "trackhashes": ["a", "b"],
+        "repeat_indices": [1], "groups": {"album-1": group},
+        "track_groups": ["album-1", "album-1"], "repeat_groups": ["album-1"],
+    })
+    assert state.status_code == 200
+    assert state.json["playback_state"]["repeat_indices"] == [1]
+    assert state.json["playback_state"]["groups"]["album-1"]["name"] == "Album"
+    body = {"from_device_id": "pc", "action": "queue_group_repeat", "payload": {"id": "album-1"}}
+    assert client.post("/connect/command", headers=headers[1], json=body).status_code == 200
+    assert next_message(stream)["data"]["action"] == "queue_group_repeat"
+    assert client.post("/connect/command", headers=headers[1],
+                       json={**body, "payload": {"id": ""}}).status_code == 400
     stream.close()
 
 
