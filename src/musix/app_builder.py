@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 import pathlib
 
 from flask import Response, request
@@ -30,6 +31,9 @@ from musix.utils.paths import get_client_files_extensions
 
 
 def config_app(web):
+    web.config["CONNECT_ALLOWED_ORIGINS"] = tuple(
+        value.strip() for value in os.environ.get("MUSIX_CONNECT_ALLOWED_ORIGINS", "").split(",") if value.strip()
+    )
     # CORS
     CORS(web, origins="*", supports_credentials=True)
 

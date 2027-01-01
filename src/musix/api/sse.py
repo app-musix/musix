@@ -8,6 +8,8 @@ from flask_openapi3 import APIBlueprint
 from jwt.exceptions import PyJWTError
 from werkzeug.exceptions import Unauthorized
 
+from musix.connect_security import connect_origin_allowed
+
 from musix.events import events
 from musix.store.connect import connect_registry
 
@@ -29,6 +31,8 @@ def authenticated_user_id():
 @api.route("/stream")
 def stream_events():
     origin = request.headers.get("Origin")
+    if request.args.get("device_id") and not connect_origin_allowed():
+        return {"error": "Origin is not allowed"}, 403
     userid = authenticated_user_id()
     device_id = request.args.get("device_id", "")
     if userid is None or not DEVICE_ID.fullmatch(device_id):

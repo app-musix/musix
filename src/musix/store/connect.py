@@ -2,6 +2,7 @@ import copy
 import threading
 import time
 from dataclasses import asdict, dataclass, field
+from typing import Callable
 from uuid import uuid4
 
 from musix.events import events
@@ -152,13 +153,14 @@ class ConnectRegistry:
             events.dispatch_to_user(userid, "connect:state", snapshot)
 
     def update_state(self, userid: int, device_id: str, state: dict, claim_active: bool,
-                     expected_revision: int | None = None) -> tuple[dict, str | None]:
+                     expected_revision: int | None = None,
+                     on_change: Callable | None = None) -> tuple[dict, str | None]:
         with self._lock:
             session = self._session(userid)
             self._prune(userid, session)
             if device_id not in session.connections:
                 raise KeyError("Device is offline")
-            if not claim_active and expected_revision is not None and expected_revision != session.revision:
+            if expected_revision is not None and expected_revision != session.revision:
                 raise ValueError("Playback revision changed")
             previous = session.active_device_id
             if claim_active:
@@ -170,9 +172,14 @@ class ConnectRegistry:
                 **(session.playback_state or {}), **state,
                 "revision": session.revision, "position_updated_at": time.time(),
             }
-            return self._snapshot(userid, session), previous if previous != device_id else None
+            snapshot = self._snapshot(userid, session)
+            previous = previous if previous != device_id else None
+            if on_change:
+                on_change(snapshot, previous)
+            return snapshot, previous
 
-    def transfer(self, userid: int, target: str, play: bool, snapshot: dict | None):
+    def transfer(self, userid: int, target: str, play: bool, snapshot: dict | None,
+                 on_change: Callable | None = None):
         with self._lock:
             session = self._session(userid)
             self._prune(userid, session)
@@ -185,7 +192,11 @@ class ConnectRegistry:
                 **(session.playback_state or {}), **(snapshot or {}), "playing": play,
                 "revision": session.revision, "position_updated_at": time.time(),
             }
-            return self._snapshot(userid, session), previous if previous != target else None
+            result = self._snapshot(userid, session)
+            previous = previous if previous != target else None
+            if on_change:
+                on_change(result, previous)
+            return result, previous
 
 
 connect_registry = ConnectRegistry()

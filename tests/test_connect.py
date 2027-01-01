@@ -106,15 +106,19 @@ def test_anonymous_stream_cannot_receive_connect(http, monkeypatch):
     anonymous.close()
 
 
-def test_reconnect_replaces_listener_and_disconnect_pauses(http):
+def test_duplicate_device_is_rejected_and_reconnect_preserves_playback(http):
     client, headers = http
     old = open_stream(client, headers[1], "pc")
     next_message(old)
     client.post("/connect/state", headers=headers[1],
                 json={"from_device_id": "pc", "claim_active": True, "playing": True})
-    new = open_stream(client, headers[1], "pc")
-    next_message(new)
+    duplicate = open_stream(client, headers[1], "pc")
+    assert next_message(duplicate)["event"] == "connect:collision"
+    duplicate.close()
+    assert connect_registry.online(1, "pc")
     old.close()
+    new = open_stream(client, headers[1], "pc")
+    assert next_message(new)["event"] == "connect:init"
     assert connect_registry.online(1, "pc")
     token = connect_registry._users[1].connections["pc"]
     new.close()
@@ -166,3 +170,86 @@ def test_stale_devices_without_disconnect_timer_are_removed(monkeypatch):
     assert snapshot["playback_state"]["playing"] is False
     assert not registry.online(1, "old")
     assert [event[1] for event in sent] == ["connect:devices", "connect:state"]
+
+
+def test_connect_rejects_untrusted_origins_and_cookie_writes_without_origin(http):
+    client, headers = http
+    client.application.config["JWT_TOKEN_LOCATION"] = ["cookies", "headers"]
+    client.application.config["JWT_COOKIE_CSRF_PROTECT"] = False
+    client.set_cookie("access_token_cookie", headers[1]["Authorization"].removeprefix("Bearer "))
+    hostile = {"Origin": "https://untrusted.example"}
+    assert client.get("/events/stream?device_id=bad", headers=hostile).status_code == 403
+    assert client.get("/connect/state", headers=hostile).status_code == 403
+    for path, body in (
+        ("/connect/register", {"device_id": "bad", "name": "Bad"}),
+        ("/connect/transfer", {"target_device_id": "bad"}),
+        ("/connect/state", {"from_device_id": "bad"}),
+        ("/connect/command", {"from_device_id": "bad", "action": "next"}),
+    ):
+        assert client.post(path, json=body, headers=hostile).status_code == 403
+        assert client.post(path, json=body).status_code == 403
+    assert client.get("/connect/state", headers={"Origin": "http://localhost"}).status_code == 200
+    assert client.get("/connect/state", headers={"Origin": "null"}).status_code == 403
+    client.application.config["CONNECT_ALLOWED_ORIGINS"] = ("https://client.example",)
+    assert client.get("/connect/state", headers={"Origin": "https://client.example"}).status_code == 200
+    assert client.post("/connect/register", json={"device_id": "pc", "name": "PC"},
+                       headers={"Referer": "http://localhost/player"}).status_code == 200
+
+
+def test_transitions_publish_in_revision_order():
+    import threading
+
+    registry = ConnectRegistry()
+    for device in ("a", "b", "c"):
+        registry.connect(1, device, device, "desktop", "web")
+    registry.update_state(1, "a", {"playing": True}, True)
+    entered, release, second_done = threading.Event(), threading.Event(), threading.Event()
+    revisions = []
+
+    def first_notification(snapshot, previous):
+        entered.set()
+        assert release.wait(5)
+        revisions.append(snapshot["playback_state"]["revision"])
+
+    def second():
+        registry.transfer(1, "c", True, None,
+                          on_change=lambda snapshot, previous: revisions.append(snapshot["playback_state"]["revision"]))
+        second_done.set()
+
+    first = threading.Thread(target=lambda: registry.transfer(1, "b", True, None, on_change=first_notification))
+    next_transfer = threading.Thread(target=second)
+    first.start()
+    assert entered.wait(5)
+    next_transfer.start()
+    try:
+        assert not second_done.wait(0.05)
+    finally:
+        release.set()
+        first.join(5)
+        next_transfer.join(5)
+    assert revisions == [2, 3]
+    assert registry.state(1)["active_device_id"] == "c"
+
+
+def test_stale_claim_cannot_take_over_newer_playback():
+    registry = ConnectRegistry()
+    registry.connect(1, "a", "A", "desktop", "web")
+    registry.connect(1, "b", "B", "desktop", "web")
+    registry.update_state(1, "b", {"playing": True}, True, expected_revision=0)
+    with pytest.raises(ValueError):
+        registry.update_state(1, "a", {"playing": True}, True, expected_revision=0)
+    assert registry.state(1)["active_device_id"] == "b"
+
+
+def test_remote_queue_move_validates_indices(http):
+    client, headers = http
+    stream = open_stream(client, headers[1], "pc")
+    next_message(stream)
+    body = {"from_device_id": "pc", "target_device_id": "pc", "action": "queue_move"}
+    assert client.post("/connect/command", headers=headers[1],
+                       json={**body, "payload": {"from_index": -1, "to_index": 1}}).status_code == 400
+    assert client.post("/connect/command", headers=headers[1],
+                       json={**body, "payload": {"from_index": 0, "to_index": 1}}).status_code == 200
+    message = next_message(stream)
+    assert message["data"] == {"action": "queue_move", "payload": {"from_index": 0, "to_index": 1}}
+    stream.close()

@@ -5,6 +5,8 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_openapi3 import APIBlueprint
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from musix.connect_security import connect_origin_allowed
+
 from musix.events import events
 from musix.serializers.track import serialize_tracks
 from musix.store.connect import connect_registry
@@ -16,7 +18,13 @@ DeviceId = str
 DEVICE_PATTERN = r"^[a-zA-Z0-9._:-]{1,128}$"
 Action = Literal["play_pause", "play", "pause", "next", "prev", "seek", "set_volume",
                  "set_repeat", "shuffle", "play_tracks", "play_next", "add_to_queue",
-                 "queue_play_index", "queue_remove_index", "queue_toggle_repeat", "queue_clear"]
+                 "queue_play_index", "queue_remove_index", "queue_toggle_repeat", "queue_clear", "queue_move"]
+
+
+@api.before_request
+def check_connect_origin():
+    if not connect_origin_allowed(protect_cookie_write=request.method != "GET"):
+        return {"error": "Origin is not allowed"}, 403
 
 
 class ConnectModel(BaseModel):
@@ -87,8 +95,20 @@ def playback_data(body: Playback) -> dict:
 
 def announce_state(userid: int, snapshot: dict, previous: str | None, exclude: str | None = None):
     if previous:
-        events.dispatch_to_device(userid, previous, "connect:pause_local", {})
+        events.dispatch_to_device(userid, previous, "connect:pause_local",
+                                  {"revision": snapshot["playback_state"]["revision"]})
     events.dispatch_to_user(userid, "connect:state", snapshot, exclude)
+
+
+def announce_transfer(userid: int, target: str, play: bool, snapshot: dict, previous: str | None):
+    hashes = (snapshot["playback_state"] or {}).get("trackhashes", [])
+    tracks = serialize_tracks(TrackStore.get_tracks_by_trackhashes(hashes))
+    if previous:
+        events.dispatch_to_device(userid, previous, "connect:pause_local",
+                                  {"revision": snapshot["playback_state"]["revision"]})
+    events.dispatch_to_device(userid, target, "connect:transfer", {**snapshot, "tracks": tracks, "play": play})
+    events.dispatch_to_user(userid, "connect:devices", snapshot["devices"])
+    events.dispatch_to_user(userid, "connect:state", snapshot)
 
 
 @api.get("/state")
@@ -122,17 +142,12 @@ def transfer():
     userid = user_id()
     data = playback_data(body.snapshot) if body.snapshot else None
     try:
-        snapshot, previous = connect_registry.transfer(userid, body.target_device_id, body.play, data)
+        snapshot, _ = connect_registry.transfer(
+            userid, body.target_device_id, body.play, data,
+            on_change=lambda snapshot, previous: announce_transfer(userid, body.target_device_id, body.play, snapshot, previous),
+        )
     except KeyError:
         return {"error": "Device is offline"}, 409
-    hashes = (snapshot["playback_state"] or {}).get("trackhashes", [])
-    tracks = serialize_tracks(TrackStore.get_tracks_by_trackhashes(hashes))
-    if previous:
-        events.dispatch_to_device(userid, previous, "connect:pause_local", {})
-    events.dispatch_to_device(userid, body.target_device_id, "connect:transfer",
-                              {**snapshot, "tracks": tracks, "play": body.play})
-    events.dispatch_to_user(userid, "connect:devices", snapshot["devices"])
-    events.dispatch_to_user(userid, "connect:state", snapshot)
     return snapshot
 
 
@@ -144,12 +159,12 @@ def post_state():
         return {"error": "Invalid state"}, 400
     userid = user_id()
     try:
-        snapshot, previous = connect_registry.update_state(
-            userid, body.from_device_id, playback_data(body), body.claim_active, body.expected_revision
+        snapshot, _ = connect_registry.update_state(
+            userid, body.from_device_id, playback_data(body), body.claim_active, body.expected_revision,
+            on_change=lambda snapshot, previous: announce_state(userid, snapshot, previous, body.from_device_id),
         )
     except (KeyError, ValueError):
         return {"error": "Device is unavailable"}, 409
-    announce_state(userid, snapshot, previous, body.from_device_id)
     return snapshot
 
 
@@ -165,6 +180,10 @@ def command():
     if not connect_registry.online(userid, body.from_device_id) or not connect_registry.online(userid, target):
         return {"error": "Device is unavailable"}, 409
     payload = dict(body.payload)
+    if body.action == "queue_move":
+        indices = (payload.get("from_index"), payload.get("to_index"))
+        if not all(type(index) is int and 0 <= index < 5000 for index in indices):
+            return {"error": "Invalid queue indices"}, 400
     if body.action in {"play_tracks", "play_next", "add_to_queue"} and "trackhashes" in payload:
         hashes = payload["trackhashes"]
         if not isinstance(hashes, list) or len(hashes) > 5000 or not all(isinstance(h, str) for h in hashes):

@@ -80,12 +80,14 @@ class Events:
         listener_id = str(uuid4())
         listener = Listener(queue.Queue(maxsize=100), userid, device_id)
         with self._lock:
-            if userid is not None and device_id:
-                for old_id, old in list(self._listeners.items()):
-                    if (old.userid, old.device_id) == (userid, device_id):
-                        self._close(old)
-                        del self._listeners[old_id]
-            self._listeners[listener_id] = listener
+            duplicate = userid is not None and bool(device_id) and any(
+                (old.userid, old.device_id) == (userid, device_id) for old in self._listeners.values()
+            )
+            if not duplicate:
+                self._listeners[listener_id] = listener
+        if duplicate:
+            yield ("collision", {"type": "connect:collision", "data": {}, "timestamp": time.time()})
+            return
         try:
             if on_open:
                 initial = on_open()

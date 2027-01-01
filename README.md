@@ -42,6 +42,13 @@ services:
 
 A interface abre em <http://localhost:1970>. Para outra porta, troque o mapeamento em `ports`.
 
+### Origem do MUSIX Connect
+
+O Connect aceita a origem que serve a interface. Se o cliente web estiver em outra
+origem, configure `MUSIX_CONNECT_ALLOWED_ORIGINS` no servidor com a lista de
+origens exatas separadas por vírgulas. Inclua o esquema e a porta quando aplicável.
+Use apenas origens confiáveis, inclusive no desenvolvimento e atrás de proxy reverso.
+
 No ZimaOS há um arquivo pronto em [`deploy/zimaos-compose.yml`](deploy/zimaos-compose.yml).
 
 ### Docker CLI
